@@ -21,6 +21,19 @@
     <!-- ReadyToRun 会让 publish 额外拉运行时包，本地离线编译时没必要。 -->
     <PublishReadyToRun>false</PublishReadyToRun>
     <SatelliteResourceLanguages>zh-Hans;en</SatelliteResourceLanguages>
+
+    <!-- 单文件 + 内部压缩，尽量缩小体积 -->
+    <PublishSingleFile>true</PublishSingleFile>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <!-- 去掉多余的语言/全球化数据（自包含发布时可省下 ICU 数据） -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- WPF 在不变全球化模式下聚焦输入框会构造 CultureInfo(2052) 抛异常，
+         PredefinedCulturesOnly=false 允许按名称/ID 创建“空数据”文化，规避崩溃。 -->
+    <PredefinedCulturesOnly>false</PredefinedCulturesOnly>
+    <!-- 注意：WPF 不支持 PublishTrimmed（SDK 直接报 NETSDK1168），
+         这里不能开启，也不要试图用 TrimmerRoot 绕过。 -->
+    <PublishTrimmed>false</PublishTrimmed>
   </PropertyGroup>
 
   <ItemGroup>

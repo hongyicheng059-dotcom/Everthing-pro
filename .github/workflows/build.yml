@@ -22,6 +22,8 @@ jobs:
         run: dotnet restore EverythingSearch.csproj
 
       # 仓库根目录就是工程目录，EverythingSearch.csproj 已把 Platform 固定为 x64。
+      # 发布参数：自包含 + 单文件 + 内部压缩 + 去掉全球化数据；
+      # WPF 不支持 PublishTrimmed（SDK 报 NETSDK1168），因此这里不能加裁剪参数。
       - name: Publish (self-contained single file, win-x64)
         run: >
           dotnet publish EverythingSearch.csproj
@@ -29,15 +31,18 @@ jobs:
           -r win-x64
           --self-contained true
           -p:PublishSingleFile=true
+          -p:EnableCompressionInSingleFile=true
           -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:InvariantGlobalization=true
+          -p:PublishTrimmed=false
           -p:DebugType=None
           -p:Platform=x64
           -o publish
 
-      - name: Upload artifact
+      - name: Upload single exe
         uses: actions/upload-artifact@v4
         with:
-          name: EverythingSearch-win-x64
-          path: publish/
+          name: EverythingPro-win-x64
+          path: publish/*.exe
           if-no-files-found: error
           retention-days: 14
