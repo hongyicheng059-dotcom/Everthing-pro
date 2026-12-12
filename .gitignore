@@ -1,0 +1,19 @@
+# 构建产物
+bin/
+obj/
+publish/
+
+# Visual Studio / Rider
+.vs/
+*.user
+*.suo
+*.DotSettings.user
+
+# 编译与调试输出
+*.exe
+*.pdb
+*.log
+
+# 系统杂项
+Thumbs.db
+desktop.ini

@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <!-- Directory.Build.props 把 SupportedOSPlatformVersion 固定成 10.0.17763.0，
+         这里必须覆盖，否则 net8.0-windows（平台版本 7.0）会触发 NETSDK1135。 -->
+    <SupportedOSPlatformVersion>7.0</SupportedOSPlatformVersion>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>12</LangVersion>
+    <AssemblyName>EverythingSearch</AssemblyName>
+    <RootNamespace>EverythingSearch</RootNamespace>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <!-- Directory.Build.props enables strong-name signing with a gitignored key. -->
+    <SignAssembly>false</SignAssembly>
+    <!-- ReadyToRun 会让 publish 额外拉运行时包，本地离线编译时没必要。 -->
+    <PublishReadyToRun>false</PublishReadyToRun>
+    <SatelliteResourceLanguages>zh-Hans;en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="app.ico" />
+    <!-- Everything 官方 SDK，随 exe 一起分发，用于文件轨查询。 -->
+    <None Include="native\Everything64.dll" Link="Everything64.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
