@@ -26,11 +26,9 @@
     <PublishSingleFile>true</PublishSingleFile>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
-    <!-- 去掉多余的语言/全球化数据（自包含发布时可省下 ICU 数据） -->
-    <InvariantGlobalization>true</InvariantGlobalization>
-    <!-- WPF 在不变全球化模式下聚焦输入框会构造 CultureInfo(2052) 抛异常，
-         PredefinedCulturesOnly=false 允许按名称/ID 创建“空数据”文化，规避崩溃。 -->
-    <PredefinedCulturesOnly>false</PredefinedCulturesOnly>
+    <!-- 实测：InvariantGlobalization 对本项目体积 0 收益（Windows 自带 NLS，不打 ICU），
+         却会让 WPF 输入框在聚焦时构造 CultureInfo(2052) 抛 CultureNotFoundException，
+         因此不启用，保留完整全球化数据。 -->
     <!-- 注意：WPF 不支持 PublishTrimmed（SDK 直接报 NETSDK1168），
          这里不能开启，也不要试图用 TrimmerRoot 绕过。 -->
     <PublishTrimmed>false</PublishTrimmed>
