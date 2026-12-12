@@ -1,7 +1,7 @@
 <Window x:Class="EverythingSearch.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Everything 搜索"
+        Title="Everything Pro"
         Width="600"
         SizeToContent="Height"
         WindowStyle="None"
@@ -98,7 +98,7 @@
                                FontSize="20"
                                Foreground="{DynamicResource TextSecondary}"
                                IsHitTestVisible="False"
-                               Text="搜索文件或软件…" />
+                               Text="搜索" />
                 </Grid>
 
                 <TextBlock x:Name="StatusText"

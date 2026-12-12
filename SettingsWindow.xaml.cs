@@ -34,6 +34,8 @@ namespace EverythingSearch
 
             HotkeyBox.Text = string.IsNullOrWhiteSpace(settings.Hotkey) ? "未设置（点击后按下组合键）" : settings.Hotkey;
             UpdateSizeLabel(settings.Size);
+            AutoStartBox.IsChecked = AutoStartService.IsEnabled();
+            settings.AutoStart = AutoStartBox.IsChecked == true;
 
             _loading = false;
         }
@@ -160,6 +162,23 @@ namespace EverythingSearch
         private void OnCloseClick(object sender, RoutedEventArgs e)
         {
             Close();
+        }
+
+        private void OnAutoStartChanged(object sender, RoutedEventArgs e)
+        {
+            if (_loading)
+                return;
+
+            var enabled = AutoStartBox.IsChecked == true;
+            AutoStartService.SetEnabled(enabled);
+
+            _main.Settings.AutoStart = enabled;
+            _main.SaveSettings();
+
+            StatusLabel.Text = "";
+            HotkeyHint.Text = enabled
+                ? "已写入 HKCU\\...\\Run：登录 Windows 后自动启动 Everything Pro。"
+                : "默认不注册任何全局热键；需要时在上面的输入框里按下组合键（必须含 Ctrl / Alt / Shift / Win）。";
         }
 
         protected override void OnClosed(EventArgs e)

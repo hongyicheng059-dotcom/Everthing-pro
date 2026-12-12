@@ -45,7 +45,7 @@ namespace EverythingSearch
         {
             MessageBox.Show(
                 e.Exception.ToString(),
-                "Everything 搜索 - 未处理的错误",
+                "Everything Pro - 未处理的错误",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error
             );
@@ -121,7 +121,7 @@ namespace EverythingSearch
             _tray = new WinForms.NotifyIcon
             {
                 Icon = LoadAppIcon(),
-                Text = "Everything 搜索",
+                Text = "Everything Pro",
                 Visible = true,
                 ContextMenuStrip = menu,
             };
@@ -138,7 +138,7 @@ namespace EverythingSearch
             if (_showItem != null)
                 _showItem.Text = hasHotkey ? "显示搜索框\t" + hotkey : "显示搜索框";
 
-            _tray.Text = hasHotkey ? "Everything 搜索 (" + hotkey + ")" : "Everything 搜索";
+            _tray.Text = hasHotkey ? "Everything Pro (" + hotkey + ")" : "Everything Pro";
         }
 
         private System.Drawing.Icon LoadAppIcon()

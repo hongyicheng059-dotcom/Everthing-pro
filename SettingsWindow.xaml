@@ -1,7 +1,7 @@
 <Window x:Class="EverythingSearch.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="设置"
+        Title="Everything Pro - 设置"
         Width="460"
         SizeToContent="Height"
         WindowStartupLocation="CenterScreen"
@@ -99,6 +99,12 @@
                    FontSize="12"
                    Foreground="#FFB42318"
                    TextWrapping="Wrap" />
+
+        <CheckBox x:Name="AutoStartBox"
+                  Margin="96,12,0,0"
+                  Content="开机自启动"
+                  Checked="OnAutoStartChanged"
+                  Unchecked="OnAutoStartChanged" />
 
         <Button Content="关闭"
                 Width="88"

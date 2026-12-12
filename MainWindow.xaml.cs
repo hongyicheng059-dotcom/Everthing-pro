@@ -57,6 +57,10 @@ namespace EverythingSearch
 
             SettingsService.ApplyTheme(_settings.Theme);
             Width = 400 + _settings.Size * 4;
+
+            // 程序被移动过时，把开机自启路径重新指向当前 exe。
+            if (_settings.AutoStart)
+                AutoStartService.SetEnabled(true);
         }
 
         public AppSettings Settings => _settings;

@@ -20,5 +20,8 @@ namespace EverythingSearch.Models
         public double? ManualX { get; set; }
 
         public double? ManualY { get; set; }
+
+        /// <summary>是否随 Windows 启动（写 HKCU Run 项）。</summary>
+        public bool AutoStart { get; set; }
     }
 }
