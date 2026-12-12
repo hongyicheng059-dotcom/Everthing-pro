@@ -8,6 +8,7 @@
         AllowsTransparency="True"
         Background="Transparent"
         ResizeMode="NoResize"
+        Topmost="False"
         ShowInTaskbar="False"
         WindowStartupLocation="Manual"
         UseLayoutRounding="True"

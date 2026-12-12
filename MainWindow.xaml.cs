@@ -107,12 +107,21 @@ namespace EverythingSearch
         public void ShowAndFocus()
         {
             ResetSearch();
+            BringToFront();
+        }
+
+        /// <summary>把窗口临时置顶拉到最前，随后立刻恢复普通层级，避免变成永远压着别的软件。</summary>
+        public void BringToFront()
+        {
             PositionWindow();
 
-            Show();
-            Topmost = true; // 常驻置顶，不再因为点击别的窗口而隐藏
+            if (!IsVisible)
+                Show();
+
+            Topmost = true;
             Activate();
             SetForegroundWindow(_handle);
+            Topmost = false;
 
             Dispatcher.BeginInvoke(
                 DispatcherPriority.Input,
@@ -123,6 +132,15 @@ namespace EverythingSearch
                     SearchBox.CaretIndex = SearchBox.Text.Length;
                 })
             );
+        }
+
+        /// <summary>已显示就只拉到最前（保留输入内容），没显示才重新显示。</summary>
+        public void ShowOrBringToFront()
+        {
+            if (IsVisible)
+                BringToFront();
+            else
+                ShowAndFocus();
         }
 
         public void HideAndReset()
@@ -140,10 +158,17 @@ namespace EverythingSearch
 
         private void ToggleWindow()
         {
-            if (IsVisible)
+            if (!IsVisible)
+            {
+                ShowAndFocus();
+                return;
+            }
+
+            // 窗口常驻显示：被别的软件盖住时，热键应该把它拉到最前；只有它当前就在最前才收起。
+            if (IsActive)
                 HideAndReset();
             else
-                ShowAndFocus();
+                BringToFront();
         }
 
         private void ResetSearch()

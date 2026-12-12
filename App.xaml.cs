@@ -87,7 +87,7 @@ namespace EverythingSearch
                         return;
                     }
 
-                    Dispatcher.BeginInvoke(new Action(() => _mainWindow?.ShowAndFocus()));
+                    Dispatcher.BeginInvoke(new Action(() => _mainWindow?.ShowOrBringToFront()));
                 }
             })
             {
@@ -266,12 +266,12 @@ namespace EverythingSearch
         {
             var menu = new WinForms.ContextMenuStrip();
             _showItem = new WinForms.ToolStripMenuItem("显示搜索框");
-            _showItem.Click += (_, _) => _mainWindow?.ShowAndFocus();
+            _showItem.Click += (_, _) => _mainWindow?.ShowOrBringToFront();
 
             var settingsItem = new WinForms.ToolStripMenuItem("设置");
             settingsItem.Click += (_, _) =>
             {
-                _mainWindow?.ShowAndFocus();
+                _mainWindow?.ShowOrBringToFront();
                 _mainWindow?.OpenSettingsWindow();
             };
 
@@ -290,7 +290,7 @@ namespace EverythingSearch
                 Visible = true,
                 ContextMenuStrip = menu,
             };
-            _tray.DoubleClick += (_, _) => _mainWindow?.ShowAndFocus();
+            _tray.DoubleClick += (_, _) => _mainWindow?.ShowOrBringToFront();
         }
 
         /// <summary>热键变更后同步托盘菜单与提示文字。</summary>
