@@ -538,7 +538,26 @@ namespace EverythingSearch
                 _isLaunching = false;
             }
 
-            // 打开后窗口常驻显示、输入框内容原样保留。
+            // 只有成功打开才重置界面：收起结果列表、清空输入、焦点回到输入框，窗口本身保持显示。
+            ResetAfterOpen();
+        }
+
+        /// <summary>成功打开目标项后的界面重置：不隐藏窗口，只收起列表并清空搜索词。</summary>
+        private void ResetAfterOpen()
+        {
+            _searchCts?.Cancel();
+
+            ResultsList.ItemsSource = null;
+            ResultsPanel.Visibility = Visibility.Collapsed;
+            StatusText.Text = string.Empty;
+
+            SearchBox.Text = string.Empty;
+            PlaceholderText.Visibility = Visibility.Visible;
+
+            // 打开目标后把窗口拉回前台并聚焦输入框，方便直接输入下一次搜索。
+            Activate();
+            SearchBox.Focus();
+            Keyboard.Focus(SearchBox);
         }
 
         [DllImport("user32.dll")]
