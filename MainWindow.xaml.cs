@@ -32,6 +32,7 @@ namespace EverythingSearch
         private IntPtr _handle;
         private bool _hotKeyRegistered;
         private string _currentHotkey = "";
+        private bool _isLaunching;
 
         public MainWindow()
         {
@@ -410,6 +411,26 @@ namespace EverythingSearch
 
         private void OnPreviewKeyDown(object sender, KeyEventArgs e)
         {
+            // 中文输入法组字时回车会被 IME 吃掉（e.Key == Key.ImeProcessed）。
+            // 这种回车先让给输入法上屏；若上屏后文本没变，说明用户就是想“打开”，再补一次。
+            if (e.Key == Key.ImeProcessed)
+            {
+                if (e.ImeProcessedKey == Key.Return)
+                {
+                    var snapshot = SearchBox.Text;
+                    Dispatcher.BeginInvoke(
+                        DispatcherPriority.Background,
+                        new Action(() =>
+                        {
+                            if (SearchBox.Text == snapshot)
+                                OpenSelected();
+                        })
+                    );
+                }
+
+                return;
+            }
+
             switch (e.Key)
             {
                 case Key.Escape:
@@ -445,9 +466,34 @@ namespace EverythingSearch
             ResultsList.ScrollIntoView(ResultsList.SelectedItem);
         }
 
-        private void OnResultDoubleClick(object sender, MouseButtonEventArgs e)
+        /// <summary>单击结果直接打开（和回车一致），不再要求双击。</summary>
+        private void OnResultClick(object sender, MouseButtonEventArgs e)
         {
-            OpenSelected();
+            if (e.ChangedButton != MouseButton.Left)
+                return;
+
+            if (e.OriginalSource is DependencyObject source && FindAncestorItem(source) is SearchItem item)
+            {
+                Open(item);
+                e.Handled = true;
+            }
+        }
+
+        private static SearchItem? FindAncestorItem(DependencyObject source)
+        {
+            var current = source;
+            while (current != null)
+            {
+                if (current is System.Windows.Controls.ListBoxItem container &&
+                    container.DataContext is SearchItem item)
+                {
+                    return item;
+                }
+
+                current = VisualTreeHelper.GetParent(current);
+            }
+
+            return null;
         }
 
         private void OpenSelected()
@@ -464,14 +510,32 @@ namespace EverythingSearch
 
         private void Open(SearchItem item)
         {
+            if (_isLaunching)
+                return;
+
+            _isLaunching = true;
             try
             {
-                Process.Start(new ProcessStartInfo(item.Target) { UseShellExecute = true });
+                LaunchService.Launch(item.Target);
             }
             catch (Exception ex)
             {
-                StatusText.Text = "打开失败：" + ex.Message;
+                LaunchService.Log("open failed: " + item.Name + " -> " + item.Target + " | " + ex);
+                StatusText.Text = "打开失败";
+                MessageBox.Show(
+                    this,
+                    "无法打开：" + item.Name + Environment.NewLine +
+                    item.Target + Environment.NewLine + Environment.NewLine +
+                    ex.Message,
+                    "Everything Pro",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning
+                );
                 return;
+            }
+            finally
+            {
+                _isLaunching = false;
             }
 
             HideAndReset();

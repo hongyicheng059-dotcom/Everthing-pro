@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Windows;
 using System.Windows.Threading;
@@ -22,6 +24,14 @@ namespace EverythingSearch
             if (e.Args.Length > 0 && string.Equals(e.Args[0], "--selftest", StringComparison.OrdinalIgnoreCase))
             {
                 RunSelfTest();
+                Shutdown();
+                return;
+            }
+
+            // 无人值守启动测试：--launch-test <关键词>
+            if (e.Args.Length > 1 && string.Equals(e.Args[0], "--launch-test", StringComparison.OrdinalIgnoreCase))
+            {
+                RunLaunchTest(e.Args[1]);
                 Shutdown();
                 return;
             }
@@ -95,6 +105,87 @@ namespace EverythingSearch
             }
 
             Write("stage=done");
+        }
+
+        /// <summary>
+        /// --launch-test &lt;关键词&gt;：不走界面，直接复现“搜索 + 启动第一条”的完整路径，
+        /// 先跑旧写法（裸 Process.Start），再跑新的 LaunchService，把结果和异常写进临时文件。
+        /// </summary>
+        private void RunLaunchTest(string term)
+        {
+            var file = System.IO.Path.Combine(
+                System.IO.Path.GetTempPath(),
+                "everythingsearch-launchtest.txt"
+            );
+            var log = new System.Text.StringBuilder();
+
+            void Write(string line)
+            {
+                log.AppendLine(line);
+                System.IO.File.WriteAllText(file, log.ToString());
+            }
+
+            Write("term=" + term);
+
+            try
+            {
+                var apps = new Services.AppSearchService();
+                apps.Load();
+                var appItems = apps.Search(term, 8);
+                Write("app_hits=" + appItems.Count);
+                foreach (var app in appItems.Take(5))
+                    Write("  app: " + app.Name + " -> " + app.Target + " exists=" + System.IO.File.Exists(app.Target));
+
+                List<string> files = new();
+                var everythingOk = false;
+                using (var client = new Services.EverythingClient())
+                    everythingOk = client.TryQuery(term, 20, out files);
+
+                Write("files_ok=" + everythingOk + " count=" + files.Count);
+                foreach (var path in files.Take(5))
+                    Write("  file: " + path);
+
+                var merged = Services.CompositeItemsProvider.Merge(appItems, files, 50);
+                Write("merged=" + merged.Count);
+                if (merged.Count == 0)
+                {
+                    Write("no_item");
+                    return;
+                }
+
+                var first = merged[0];
+                Write("first=" + first.Name + " | " + first.Target);
+
+                try
+                {
+                    System.Diagnostics.Process.Start(
+                        new System.Diagnostics.ProcessStartInfo(first.Target) { UseShellExecute = true }
+                    );
+                    Write("legacy=ok");
+                }
+                catch (Exception ex)
+                {
+                    Write("legacy_ex=" + ex.GetType().FullName + ": " + ex.Message);
+                }
+
+                Thread.Sleep(800);
+
+                try
+                {
+                    Services.LaunchService.Launch(first.Target);
+                    Write("new=ok");
+                }
+                catch (Exception ex)
+                {
+                    Write("new_ex=" + ex.GetType().FullName + ": " + ex.Message);
+                }
+            }
+            catch (Exception ex)
+            {
+                Write("fatal=" + ex);
+            }
+
+            Write("done");
         }
 
         private void CreateTrayIcon()
