@@ -1,0 +1,43 @@
+name: Build EverythingSearch
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore
+        run: dotnet restore EverythingSearch.csproj
+
+      # 仓库根目录就是工程目录，EverythingSearch.csproj 已把 Platform 固定为 x64。
+      - name: Publish (self-contained single file, win-x64)
+        run: >
+          dotnet publish EverythingSearch.csproj
+          -c Release
+          -r win-x64
+          --self-contained true
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:DebugType=None
+          -p:Platform=x64
+          -o publish
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: EverythingSearch-win-x64
+          path: publish/
+          if-no-files-found: error
+          retention-days: 14
