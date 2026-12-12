@@ -33,6 +33,8 @@ namespace EverythingSearch
         private bool _hotKeyRegistered;
         private string _currentHotkey = "";
         private bool _isLaunching;
+        private bool _modalOpen;
+        private DateTime _suppressHideUntil = DateTime.MinValue;
 
         public MainWindow()
         {
@@ -102,6 +104,10 @@ namespace EverythingSearch
             ResetSearch();
             PositionWindow();
 
+            // 刚呼出的 2 秒内不响应失焦隐藏：启动/唤起时前台权限交接可能延迟，
+            // 否则窗口会刚出现就被自己的 Deactivated 收掉。
+            _suppressHideUntil = DateTime.UtcNow.AddSeconds(2);
+
             Show();
             Topmost = true; // 只在呼出时临时置顶，失焦后自动降级
             Activate();
@@ -148,10 +154,18 @@ namespace EverythingSearch
             PlaceholderText.Visibility = Visibility.Visible;
         }
 
-        /// <summary>失焦不再隐藏，只把窗口从"永远压在最前"降回普通层级。</summary>
+        /// <summary>点到别的应用（或桌面）时收起；刚打开结果的那几秒不算，避免目标应用抢焦点把搜索框带走。</summary>
         private void OnDeactivated(object? sender, EventArgs e)
         {
             Topmost = false;
+
+            if (_modalOpen)
+                return;
+
+            if (DateTime.UtcNow < _suppressHideUntil)
+                return;
+
+            HideAndReset();
         }
 
         private void PositionWindow()
@@ -320,8 +334,17 @@ namespace EverythingSearch
 
         public void OpenSettingsWindow()
         {
-            var window = new SettingsWindow(this) { Owner = this };
-            window.ShowDialog();
+            _modalOpen = true;
+            try
+            {
+                var window = new SettingsWindow(this) { Owner = this };
+                window.ShowDialog();
+            }
+            finally
+            {
+                _modalOpen = false;
+            }
+
             Activate();
             SearchBox.Focus();
         }
@@ -411,35 +434,11 @@ namespace EverythingSearch
 
         private void OnPreviewKeyDown(object sender, KeyEventArgs e)
         {
-            // 中文输入法组字时回车会被 IME 吃掉（e.Key == Key.ImeProcessed）。
-            // 这种回车先让给输入法上屏；若上屏后文本没变，说明用户就是想“打开”，再补一次。
-            if (e.Key == Key.ImeProcessed)
-            {
-                if (e.ImeProcessedKey == Key.Return)
-                {
-                    var snapshot = SearchBox.Text;
-                    Dispatcher.BeginInvoke(
-                        DispatcherPriority.Background,
-                        new Action(() =>
-                        {
-                            if (SearchBox.Text == snapshot)
-                                OpenSelected();
-                        })
-                    );
-                }
-
-                return;
-            }
-
+            // 回车不再绑定“打开”：中文输入法下回车天然与上屏冲突，统一只用鼠标单击打开。
             switch (e.Key)
             {
                 case Key.Escape:
                     HideAndReset();
-                    e.Handled = true;
-                    break;
-
-                case Key.Enter:
-                    OpenSelected();
                     e.Handled = true;
                     break;
 
@@ -466,7 +465,7 @@ namespace EverythingSearch
             ResultsList.ScrollIntoView(ResultsList.SelectedItem);
         }
 
-        /// <summary>单击结果直接打开（和回车一致），不再要求双击。</summary>
+        /// <summary>单击结果直接打开（不再提供回车打开）。</summary>
         private void OnResultClick(object sender, MouseButtonEventArgs e)
         {
             if (e.ChangedButton != MouseButton.Left)
@@ -496,24 +495,13 @@ namespace EverythingSearch
             return null;
         }
 
-        private void OpenSelected()
-        {
-            if (ResultsList.SelectedItem is SearchItem item)
-            {
-                Open(item);
-                return;
-            }
-
-            if (ResultsList.Items.Count > 0 && ResultsList.Items[0] is SearchItem first)
-                Open(first);
-        }
-
         private void Open(SearchItem item)
         {
             if (_isLaunching)
                 return;
 
             _isLaunching = true;
+            _modalOpen = true; // 失败弹窗期间不要因为失焦把窗口收起来
             try
             {
                 LaunchService.Launch(item.Target);
@@ -535,10 +523,15 @@ namespace EverythingSearch
             }
             finally
             {
+                _modalOpen = false;
                 _isLaunching = false;
             }
 
-            HideAndReset();
+            // 打开结果后保持窗口和输入不变：目标应用抢焦点的那几秒不触发隐藏，
+            // 真正点去别的应用时再由 OnDeactivated 收起。
+            _suppressHideUntil = DateTime.UtcNow.AddSeconds(2.5);
+            StatusText.Text = "已打开：" + item.Name;
+            SearchBox.Focus();
         }
 
         [DllImport("user32.dll")]

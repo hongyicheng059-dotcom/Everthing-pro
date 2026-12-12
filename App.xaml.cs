@@ -11,8 +11,10 @@ namespace EverythingSearch
     public partial class App : Application
     {
         private const string MutexName = @"Local\EverythingSearch.SingleInstance";
+        private const string ShowEventName = @"Local\EverythingSearch.Show";
 
         private Mutex? _mutex;
+        private EventWaitHandle? _showSignal;
         private MainWindow? _mainWindow;
         private WinForms.NotifyIcon? _tray;
         private WinForms.ToolStripMenuItem? _showItem;
@@ -40,15 +42,63 @@ namespace EverythingSearch
             _mutex = new Mutex(true, MutexName, out createdNew);
             if (!createdNew)
             {
+                // 已经有实例在托盘里：通知它把窗口呼出来，自己退出。
+                SignalRunningInstance();
                 Shutdown();
                 return;
             }
+
+            _showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
 
             DispatcherUnhandledException += OnDispatcherUnhandledException;
 
             _mainWindow = new MainWindow();
             CreateTrayIcon();
             _mainWindow.ShowAndFocus();
+            StartShowListener();
+        }
+
+        /// <summary>第一个实例监听“显示窗口”信号，双击桌面快捷方式时靠它把窗口叫出来。</summary>
+        private void StartShowListener()
+        {
+            var thread = new Thread(() =>
+            {
+                while (true)
+                {
+                    try
+                    {
+                        _showSignal!.WaitOne();
+                    }
+                    catch
+                    {
+                        return;
+                    }
+
+                    Dispatcher.BeginInvoke(new Action(() => _mainWindow?.ShowAndFocus()));
+                }
+            })
+            {
+                IsBackground = true,
+                Name = "everything-pro-show-listener",
+            };
+
+            thread.Start();
+        }
+
+        private static void SignalRunningInstance()
+        {
+            try
+            {
+                if (EventWaitHandle.TryOpenExisting(ShowEventName, out var handle))
+                {
+                    using (handle)
+                        handle.Set();
+                }
+            }
+            catch
+            {
+                // 老版本实例没有这个事件，只能安静退出。
+            }
         }
 
         private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
