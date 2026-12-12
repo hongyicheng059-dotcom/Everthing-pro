@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Threading;
 using EverythingSearch.Models;
 using EverythingSearch.Services;
@@ -17,10 +18,7 @@ namespace EverythingSearch
     {
         private const int HotKeyId = 0x5EED;
         private const int WmHotKey = 0x0312;
-        private const uint ModAlt = 0x0001;
-        private const uint ModControl = 0x0002;
         private const uint ModNoRepeat = 0x4000;
-        private const uint VkSpace = 0x20;
 
         private const int GwlExStyle = -20;
         private const int WsExToolWindow = 0x00000080;
@@ -28,14 +26,18 @@ namespace EverythingSearch
         private readonly EverythingClient _everything = new();
         private readonly AppSearchService _appSearch = new();
         private readonly DispatcherTimer _debounce;
+        private readonly AppSettings _settings;
 
         private CancellationTokenSource? _searchCts;
         private IntPtr _handle;
         private bool _hotKeyRegistered;
+        private string _currentHotkey = "";
 
         public MainWindow()
         {
             InitializeComponent();
+
+            _settings = SettingsService.Load();
 
             _debounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(130) };
             _debounce.Tick += (_, _) =>
@@ -46,7 +48,18 @@ namespace EverythingSearch
 
             Loaded += OnLoaded;
             Closed += (_, _) => _everything.Dispose();
+            Deactivated += OnDeactivated;
+            SizeChanged += (_, _) =>
+            {
+                if (IsVisible)
+                    PositionWindow();
+            };
+
+            SettingsService.ApplyTheme(_settings.Theme);
+            Width = 400 + _settings.Size * 4;
         }
+
+        public AppSettings Settings => _settings;
 
         private void OnLoaded(object sender, RoutedEventArgs e)
         {
@@ -65,27 +78,7 @@ namespace EverythingSearch
             var exStyle = GetWindowLong(_handle, GwlExStyle);
             SetWindowLong(_handle, GwlExStyle, exStyle | WsExToolWindow);
 
-            _hotKeyRegistered = RegisterHotKey(_handle, HotKeyId, ModAlt | ModNoRepeat, VkSpace);
-            var hotKeyLabel = "Alt+Space";
-
-            if (!_hotKeyRegistered)
-            {
-                // Alt+Space 可能已被 PowerToys Run 之类的程序占用，退回 Ctrl+Alt+Space。
-                _hotKeyRegistered = RegisterHotKey(_handle, HotKeyId, ModControl | ModAlt | ModNoRepeat, VkSpace);
-                hotKeyLabel = "Ctrl+Alt+Space";
-            }
-
-            try
-            {
-                System.IO.File.WriteAllText(
-                    System.IO.Path.Combine(System.IO.Path.GetTempPath(), "everythingsearch-hotkey.txt"),
-                    $"registered={_hotKeyRegistered} hotkey={hotKeyLabel} lastError={Marshal.GetLastWin32Error()}"
-                );
-            }
-            catch
-            {
-                // 诊断日志写不进去不影响主流程。
-            }
+            TryApplyHotkey(_settings.Hotkey, out _);
         }
 
         private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -105,7 +98,7 @@ namespace EverythingSearch
             PositionWindow();
 
             Show();
-            Topmost = true;
+            Topmost = true; // 只在呼出时临时置顶，失焦后自动降级
             Activate();
             SetForegroundWindow(_handle);
 
@@ -124,6 +117,7 @@ namespace EverythingSearch
         {
             _searchCts?.Cancel();
             Hide();
+            Topmost = false;
             ResetSearch();
         }
 
@@ -134,7 +128,6 @@ namespace EverythingSearch
 
         private void ToggleWindow()
         {
-            // 窗口不再因失焦自动隐藏，所以这里只看是否可见：可见就收起，不可见就呼出。
             if (IsVisible)
                 HideAndReset();
             else
@@ -150,13 +143,190 @@ namespace EverythingSearch
             PlaceholderText.Visibility = Visibility.Visible;
         }
 
+        /// <summary>失焦不再隐藏，只把窗口从"永远压在最前"降回普通层级。</summary>
+        private void OnDeactivated(object? sender, EventArgs e)
+        {
+            Topmost = false;
+        }
+
         private void PositionWindow()
         {
             var workArea = SystemParameters.WorkArea;
 
+            // 用户拖动过就优先用拖出来的坐标。
+            if (_settings.ManualX is double manualX && _settings.ManualY is double manualY)
+            {
+                Left = Math.Clamp(manualX, workArea.Left, Math.Max(workArea.Left, workArea.Right - Width));
+                Top = Math.Clamp(manualY, workArea.Top, Math.Max(workArea.Top, workArea.Bottom - 60));
+                return;
+            }
+
             Left = workArea.Left + (workArea.Width - Width) / 2.0;
-            Top = workArea.Top + 100;
+
+            var height = ActualHeight > 10 ? ActualHeight : 80;
+            Top = _settings.Position == "Bottom"
+                ? workArea.Bottom - height - 60
+                : workArea.Top + 100;
         }
+
+        // ---------- 设置应用 ----------
+
+        public void ApplyScale()
+        {
+            Width = 400 + _settings.Size * 4;
+            PositionWindow();
+        }
+
+        public void ApplyTheme()
+        {
+            SettingsService.ApplyTheme(_settings.Theme);
+        }
+
+        public void SetPosition(string position, bool clearManual)
+        {
+            _settings.Position = position;
+
+            if (clearManual)
+            {
+                _settings.ManualX = null;
+                _settings.ManualY = null;
+            }
+
+            SettingsService.Save(_settings);
+            PositionWindow();
+        }
+
+        public void SaveSettings()
+        {
+            SettingsService.Save(_settings);
+        }
+
+        /// <summary>动态换热键：先注销旧的，新的注册失败就回滚，绝不出现两边都没注册的情况。</summary>
+        public bool TryApplyHotkey(string spec, out string error)
+        {
+            error = "";
+            var previous = _currentHotkey;
+            UnregisterHotkey();
+
+            if (string.IsNullOrWhiteSpace(spec))
+            {
+                _currentHotkey = "";
+                NotifyTrayHotkey();
+                return true;
+            }
+
+            if (!HotkeyHelper.TryParse(spec, out var modifiers, out var virtualKey))
+            {
+                error = "无法识别的组合键格式";
+                RestoreHotkey(previous);
+                return false;
+            }
+
+            if (!RegisterHotKey(_handle, HotKeyId, modifiers | ModNoRepeat, virtualKey))
+            {
+                error = "该组合键已被其它程序占用";
+                RestoreHotkey(previous);
+                return false;
+            }
+
+            _hotKeyRegistered = true;
+            _currentHotkey = HotkeyHelper.Format(modifiers, virtualKey);
+            NotifyTrayHotkey();
+            return true;
+        }
+
+        private void RestoreHotkey(string spec)
+        {
+            _currentHotkey = "";
+            if (string.IsNullOrWhiteSpace(spec))
+            {
+                NotifyTrayHotkey();
+                return;
+            }
+
+            if (HotkeyHelper.TryParse(spec, out var modifiers, out var virtualKey) &&
+                RegisterHotKey(_handle, HotKeyId, modifiers | ModNoRepeat, virtualKey))
+            {
+                _hotKeyRegistered = true;
+                _currentHotkey = spec;
+            }
+
+            NotifyTrayHotkey();
+        }
+
+        private void UnregisterHotkey()
+        {
+            if (_hotKeyRegistered && _handle != IntPtr.Zero)
+                UnregisterHotKey(_handle, HotKeyId);
+
+            _hotKeyRegistered = false;
+        }
+
+        private void NotifyTrayHotkey()
+        {
+            (Application.Current as App)?.UpdateTrayHotkey(_currentHotkey);
+        }
+
+        // ---------- 拖动 ----------
+
+        private void OnDragHandleMouseDown(object sender, MouseButtonEventArgs e)
+        {
+            if (IsInteractiveElement(e.OriginalSource as DependencyObject))
+                return;
+
+            try
+            {
+                DragMove();
+            }
+            catch (InvalidOperationException)
+            {
+                return; // 鼠标没按住时调用会抛，直接忽略
+            }
+
+            _settings.ManualX = Left;
+            _settings.ManualY = Top;
+            SettingsService.Save(_settings);
+        }
+
+        private static bool IsInteractiveElement(DependencyObject? source)
+        {
+            while (source != null)
+            {
+                if (source is System.Windows.Controls.Primitives.TextBoxBase ||
+                    source is System.Windows.Controls.ListBox ||
+                    source is System.Windows.Controls.ListBoxItem ||
+                    source is System.Windows.Controls.Primitives.ScrollBar)
+                {
+                    return true;
+                }
+
+                source = VisualTreeHelper.GetParent(source);
+            }
+
+            return false;
+        }
+
+        // ---------- 右键菜单 ----------
+
+        private void OnOpenSettings(object sender, RoutedEventArgs e)
+        {
+            OpenSettingsWindow();
+        }
+
+        public void OpenSettingsWindow()
+        {
+            var window = new SettingsWindow(this) { Owner = this };
+            window.ShowDialog();
+            Activate();
+            SearchBox.Focus();
+        }
+
+        private void OnExitApp(object sender, RoutedEventArgs e)
+        {
+            (Application.Current as App)?.ExitApp();
+        }
+
+        // ---------- 搜索 ----------
 
         private void OnSearchTextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
         {
@@ -230,7 +400,7 @@ namespace EverythingSearch
                     ? "无匹配"
                     : $"{merged.Count} 项";
 
-            // 结果出现后高度变化，重新贴回顶部居中位置。
+            // 结果出现后高度变化，重新贴回设定位置。
             PositionWindow();
         }
 
@@ -320,9 +490,7 @@ namespace EverythingSearch
 
         protected override void OnClosed(EventArgs e)
         {
-            if (_hotKeyRegistered && _handle != IntPtr.Zero)
-                UnregisterHotKey(_handle, HotKeyId);
-
+            UnregisterHotkey();
             _debounce.Stop();
             base.OnClosed(e);
         }

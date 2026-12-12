@@ -13,6 +13,7 @@ namespace EverythingSearch
         private Mutex? _mutex;
         private MainWindow? _mainWindow;
         private WinForms.NotifyIcon? _tray;
+        private WinForms.ToolStripMenuItem? _showItem;
 
         protected override void OnStartup(StartupEventArgs e)
         {
@@ -99,24 +100,45 @@ namespace EverythingSearch
         private void CreateTrayIcon()
         {
             var menu = new WinForms.ContextMenuStrip();
-            var showItem = new WinForms.ToolStripMenuItem("显示搜索框\tAlt+Space");
-            showItem.Click += (_, _) => _mainWindow?.ShowAndFocus();
+            _showItem = new WinForms.ToolStripMenuItem("显示搜索框");
+            _showItem.Click += (_, _) => _mainWindow?.ShowAndFocus();
+
+            var settingsItem = new WinForms.ToolStripMenuItem("设置");
+            settingsItem.Click += (_, _) =>
+            {
+                _mainWindow?.ShowAndFocus();
+                _mainWindow?.OpenSettingsWindow();
+            };
 
             var exitItem = new WinForms.ToolStripMenuItem("退出");
             exitItem.Click += (_, _) => ExitApp();
 
-            menu.Items.Add(showItem);
+            menu.Items.Add(_showItem);
+            menu.Items.Add(settingsItem);
             menu.Items.Add(new WinForms.ToolStripSeparator());
             menu.Items.Add(exitItem);
 
             _tray = new WinForms.NotifyIcon
             {
                 Icon = LoadAppIcon(),
-                Text = "Everything 搜索 (Alt+Space)",
+                Text = "Everything 搜索",
                 Visible = true,
                 ContextMenuStrip = menu,
             };
             _tray.DoubleClick += (_, _) => _mainWindow?.ShowAndFocus();
+        }
+
+        /// <summary>热键变更后同步托盘菜单与提示文字。</summary>
+        public void UpdateTrayHotkey(string hotkey)
+        {
+            if (_tray == null)
+                return;
+
+            var hasHotkey = !string.IsNullOrWhiteSpace(hotkey);
+            if (_showItem != null)
+                _showItem.Text = hasHotkey ? "显示搜索框\t" + hotkey : "显示搜索框";
+
+            _tray.Text = hasHotkey ? "Everything 搜索 (" + hotkey + ")" : "Everything 搜索";
         }
 
         private System.Drawing.Icon LoadAppIcon()

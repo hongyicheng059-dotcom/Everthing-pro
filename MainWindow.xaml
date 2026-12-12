@@ -9,7 +9,6 @@
         Background="Transparent"
         ResizeMode="NoResize"
         ShowInTaskbar="False"
-        Topmost="True"
         WindowStartupLocation="Manual"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
@@ -34,7 +33,7 @@
                                 <Setter TargetName="Bd" Property="Background" Value="#1FFFFFFF" />
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource SelectionBackground}" />
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectionBackground}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -47,9 +46,18 @@
             Margin="14"
             Padding="0"
             CornerRadius="14"
-            Background="{StaticResource PanelBackground}"
-            BorderBrush="{StaticResource PanelBorder}"
-            BorderThickness="1">
+            Background="{DynamicResource PanelBackground}"
+            BorderBrush="{DynamicResource PanelBorder}"
+            BorderThickness="1"
+            PreviewMouseLeftButtonDown="OnDragHandleMouseDown">
+
+        <Border.ContextMenu>
+            <ContextMenu>
+                <MenuItem Header="设置" Click="OnOpenSettings" />
+                <MenuItem Header="退出 (关闭)" Click="OnExitApp" />
+            </ContextMenu>
+        </Border.ContextMenu>
+
         <Border.Effect>
             <DropShadowEffect BlurRadius="26" ShadowDepth="6" Opacity="0.55" Color="#000000" />
         </Border.Effect>
@@ -60,7 +68,7 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <!-- 搜索输入区 -->
+            <!-- 搜索输入区：空白处按住可拖动窗口 -->
             <Grid Grid.Row="0" Height="58" Margin="18,0,18,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -73,7 +81,7 @@
                            VerticalAlignment="Center"
                            FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
                            FontSize="17"
-                           Foreground="{StaticResource TextSecondary}"
+                           Foreground="{DynamicResource TextSecondary}"
                            Text="&#xE721;" />
 
                 <Grid Grid.Column="1">
@@ -81,14 +89,14 @@
                              VerticalAlignment="Center"
                              Background="Transparent"
                              BorderThickness="0"
-                             CaretBrush="{StaticResource TextPrimary}"
+                             CaretBrush="{DynamicResource TextPrimary}"
                              FontSize="20"
-                             Foreground="{StaticResource TextPrimary}"
+                             Foreground="{DynamicResource TextPrimary}"
                              TextChanged="OnSearchTextChanged" />
                     <TextBlock x:Name="PlaceholderText"
                                VerticalAlignment="Center"
                                FontSize="20"
-                               Foreground="{StaticResource TextSecondary}"
+                               Foreground="{DynamicResource TextSecondary}"
                                IsHitTestVisible="False"
                                Text="搜索文件或软件…" />
                 </Grid>
@@ -98,13 +106,13 @@
                            Margin="10,0,0,0"
                            VerticalAlignment="Center"
                            FontSize="11"
-                           Foreground="{StaticResource TextSecondary}" />
+                           Foreground="{DynamicResource TextSecondary}" />
             </Grid>
 
             <!-- 结果列表 -->
             <Border x:Name="ResultsPanel"
                     Grid.Row="1"
-                    BorderBrush="{StaticResource PanelBorder}"
+                    BorderBrush="{DynamicResource PanelBorder}"
                     BorderThickness="0,1,0,0"
                     Visibility="Collapsed">
                 <ListBox x:Name="ResultsList"
@@ -143,12 +151,12 @@
 
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock FontSize="14"
-                                               Foreground="{StaticResource TextPrimary}"
+                                               Foreground="{DynamicResource TextPrimary}"
                                                Text="{Binding Name}"
                                                TextTrimming="CharacterEllipsis" />
                                     <TextBlock Margin="0,1,0,0"
                                                FontSize="11"
-                                               Foreground="{StaticResource TextSecondary}"
+                                               Foreground="{DynamicResource TextSecondary}"
                                                Text="{Binding Detail}"
                                                TextTrimming="CharacterEllipsis" />
                                 </StackPanel>

@@ -1,0 +1,110 @@
+<Window x:Class="EverythingSearch.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="设置"
+        Width="460"
+        SizeToContent="Height"
+        WindowStartupLocation="CenterScreen"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Topmost="True"
+        Background="#FFF7F8FA"
+        FontFamily="Microsoft YaHei UI, Segoe UI"
+        FontSize="13">
+
+    <StackPanel Margin="24,20,24,18">
+
+        <TextBlock Text="外观" FontSize="12" Foreground="#FF8A94A3" Margin="0,0,0,8" />
+        <Grid Margin="0,0,0,14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="96" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Text="主题颜色" VerticalAlignment="Center" Foreground="#FF1B1F24" />
+            <ComboBox x:Name="ThemeBox" Grid.Column="1" Height="30" SelectionChanged="OnThemeChanged">
+                <ComboBoxItem Content="深色 (Dark)" Tag="Dark" />
+                <ComboBoxItem Content="浅色 (Light)" Tag="Light" />
+            </ComboBox>
+        </Grid>
+
+        <Grid Margin="0,0,0,14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="96" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="78" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Text="大小" VerticalAlignment="Center" Foreground="#FF1B1F24" />
+            <Slider x:Name="SizeSlider"
+                    Grid.Column="1"
+                    Minimum="0"
+                    Maximum="100"
+                    TickFrequency="1"
+                    IsSnapToTickEnabled="True"
+                    VerticalAlignment="Center"
+                    ValueChanged="OnSizeChanged" />
+            <TextBlock x:Name="SizeLabel"
+                       Grid.Column="2"
+                       Margin="8,0,0,0"
+                       VerticalAlignment="Center"
+                       TextAlignment="Right"
+                       Foreground="#FF6B7280" />
+        </Grid>
+
+        <Grid Margin="0,0,0,14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="96" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Text="位置" VerticalAlignment="Center" Foreground="#FF1B1F24" />
+            <ComboBox x:Name="PositionBox" Grid.Column="1" Height="30" SelectionChanged="OnPositionChanged">
+                <ComboBoxItem Content="顶部 (Top)" Tag="Top" />
+                <ComboBoxItem Content="底部 (Bottom)" Tag="Bottom" />
+            </ComboBox>
+        </Grid>
+
+        <TextBlock Text="快捷键" FontSize="12" Foreground="#FF8A94A3" Margin="0,4,0,8" />
+        <Grid Margin="0,0,0,6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="96" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Text="呼出 / 隐藏" VerticalAlignment="Center" Foreground="#FF1B1F24" />
+            <TextBox x:Name="HotkeyBox"
+                     Grid.Column="1"
+                     Height="30"
+                     VerticalContentAlignment="Center"
+                     IsReadOnly="True"
+                     IsReadOnlyCaretVisible="False"
+                     Cursor="Hand"
+                     PreviewKeyDown="OnHotkeyKeyDown"
+                     GotFocus="OnHotkeyBoxGotFocus"
+                     Text="点击后按下组合键" />
+            <Button Grid.Column="2"
+                    Margin="8,0,0,0"
+                    Padding="12,0"
+                    Height="30"
+                    Content="清除"
+                    Click="OnClearHotkey" />
+        </Grid>
+        <TextBlock x:Name="HotkeyHint"
+                   Margin="96,0,0,0"
+                   FontSize="12"
+                   Foreground="#FF6B7280"
+                   TextWrapping="Wrap"
+                   Text="默认不注册任何全局热键；需要时在上面的输入框里按下组合键（必须含 Ctrl / Alt / Shift / Win）。" />
+
+        <TextBlock x:Name="StatusLabel"
+                   Margin="0,10,0,0"
+                   FontSize="12"
+                   Foreground="#FFB42318"
+                   TextWrapping="Wrap" />
+
+        <Button Content="关闭"
+                Width="88"
+                Height="30"
+                Margin="0,14,0,0"
+                HorizontalAlignment="Right"
+                Click="OnCloseClick" />
+    </StackPanel>
+</Window>
