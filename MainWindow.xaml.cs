@@ -33,10 +33,8 @@ namespace EverythingSearch
         private bool _hotKeyRegistered;
         private string _currentHotkey = "";
         private bool _isLaunching;
-        private bool _modalOpen;
-        private DateTime _suppressHideUntil = DateTime.MinValue;
-        // 刚由本窗口打开了结果：外部程序抢焦点导致的失焦不再隐藏窗口，直到用户重新激活本窗口。
-        private bool _keepVisibleAfterLaunch;
+        // 按下鼠标前就已经选中的项：只有“点已选中的项”才打开，第一次点击只负责选中。
+        private SearchItem? _selectedOnMouseDown;
 
         public MainWindow()
         {
@@ -53,8 +51,6 @@ namespace EverythingSearch
 
             Loaded += OnLoaded;
             Closed += (_, _) => _everything.Dispose();
-            Deactivated += OnDeactivated;
-            Activated += (_, _) => _keepVisibleAfterLaunch = false;
             SizeChanged += (_, _) =>
             {
                 if (IsVisible)
@@ -113,12 +109,8 @@ namespace EverythingSearch
             ResetSearch();
             PositionWindow();
 
-            // 刚呼出的 2 秒内不响应失焦隐藏：启动/唤起时前台权限交接可能延迟，
-            // 否则窗口会刚出现就被自己的 Deactivated 收掉。
-            _suppressHideUntil = DateTime.UtcNow.AddSeconds(2);
-
             Show();
-            Topmost = true; // 只在呼出时临时置顶，失焦后自动降级
+            Topmost = true; // 常驻置顶，不再因为点击别的窗口而隐藏
             Activate();
             SetForegroundWindow(_handle);
 
@@ -161,41 +153,6 @@ namespace EverythingSearch
             ResultsPanel.Visibility = Visibility.Collapsed;
             StatusText.Text = string.Empty;
             PlaceholderText.Visibility = Visibility.Visible;
-        }
-
-        /// <summary>点到别的应用（或桌面）时收起；但“本窗口刚打开结果”引发的失焦不算，保持窗口和输入原样。</summary>
-        private void OnDeactivated(object? sender, EventArgs e)
-        {
-            Topmost = false;
-
-            if (_modalOpen)
-                return;
-
-            if (_keepVisibleAfterLaunch)
-                return;
-
-            if (DateTime.UtcNow < _suppressHideUntil)
-                return;
-
-            // 只有“用户刚刚真的点了别处 / 按了 Alt+Tab”才收起。
-            // 启动慢的程序抢焦点、第二个实例唤醒等程序化焦点变化不会伴随用户输入，
-            // 早先按时间豁免会在这些场景里把搜索框误隐藏。
-            if (IdleMilliseconds() > RealInputWindowMs)
-                return;
-
-            HideAndReset();
-        }
-
-        private const uint RealInputWindowMs = 1200;
-
-        /// <summary>距离上一次系统级鼠标/键盘输入的毫秒数。</summary>
-        private static uint IdleMilliseconds()
-        {
-            var info = new LastInputInfo { cbSize = (uint)Marshal.SizeOf<LastInputInfo>() };
-            if (!GetLastInputInfo(ref info))
-                return uint.MaxValue;
-
-            return unchecked((uint)Environment.TickCount - info.dwTime);
         }
 
         private void PositionWindow()
@@ -364,16 +321,8 @@ namespace EverythingSearch
 
         public void OpenSettingsWindow()
         {
-            _modalOpen = true;
-            try
-            {
-                var window = new SettingsWindow(this) { Owner = this };
-                window.ShowDialog();
-            }
-            finally
-            {
-                _modalOpen = false;
-            }
+            var window = new SettingsWindow(this) { Owner = this };
+            window.ShowDialog();
 
             Activate();
             SearchBox.Focus();
@@ -449,8 +398,8 @@ namespace EverythingSearch
             ResultsList.ItemsSource = merged;
             ResultsPanel.Visibility = merged.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
-            if (merged.Count > 0)
-                ResultsList.SelectedIndex = 0;
+            // 默认不预选任何一项：第一次单击只负责选中，第二次单击才打开。
+            ResultsList.SelectedItem = null;
 
             StatusText.Text = !everythingOk
                 ? "Everything 未运行"
@@ -464,7 +413,7 @@ namespace EverythingSearch
 
         private void OnPreviewKeyDown(object sender, KeyEventArgs e)
         {
-            // 回车不再绑定“打开”：中文输入法下回车天然与上屏冲突，统一只用鼠标单击打开。
+            // 回车不绑定“打开”（中文输入法下回车与上屏冲突）：打开只靠鼠标再次点击已选中项。
             switch (e.Key)
             {
                 case Key.Escape:
@@ -495,7 +444,13 @@ namespace EverythingSearch
             ResultsList.ScrollIntoView(ResultsList.SelectedItem);
         }
 
-        /// <summary>单击结果直接打开（不再提供回车打开）。</summary>
+        /// <summary>按下时记下当时已选中的项，用来区分“首次点击选中”和“再次点击打开”。</summary>
+        private void OnResultsPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            _selectedOnMouseDown = ResultsList.SelectedItem as SearchItem;
+        }
+
+        /// <summary>像资源管理器一样：第一次点击只选中，再次点击同一项才打开（不再提供回车打开）。</summary>
         private void OnResultClick(object sender, MouseButtonEventArgs e)
         {
             if (e.ChangedButton != MouseButton.Left)
@@ -503,7 +458,10 @@ namespace EverythingSearch
 
             if (e.OriginalSource is DependencyObject source && FindAncestorItem(source) is SearchItem item)
             {
-                Open(item);
+                // 点下去那一刻该项已经处于选中状态，才算“再次点击”。
+                if (ReferenceEquals(item, _selectedOnMouseDown))
+                    Open(item);
+
                 e.Handled = true;
             }
         }
@@ -531,7 +489,6 @@ namespace EverythingSearch
                 return;
 
             _isLaunching = true;
-            _modalOpen = true; // 失败弹窗期间不要因为失焦把窗口收起来
             try
             {
                 LaunchService.Launch(item.Target);
@@ -553,13 +510,10 @@ namespace EverythingSearch
             }
             finally
             {
-                _modalOpen = false;
                 _isLaunching = false;
             }
 
-            // 打开结果后窗口与输入框保持原样：无论目标程序是立刻还是几秒后才抢走焦点，
-            // 都不隐藏、不清空、不改状态文字，只把置顶降级让位于用户正在用的窗口。
-            _keepVisibleAfterLaunch = true;
+            // 打开后窗口常驻显示、输入框内容原样保留。
         }
 
         [DllImport("user32.dll")]
@@ -576,16 +530,6 @@ namespace EverythingSearch
 
         [DllImport("user32.dll")]
         private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
-
-        [StructLayout(LayoutKind.Sequential)]
-        private struct LastInputInfo
-        {
-            public uint cbSize;
-            public uint dwTime;
-        }
-
-        [DllImport("user32.dll")]
-        private static extern bool GetLastInputInfo(ref LastInputInfo info);
 
         protected override void OnClosed(EventArgs e)
         {

@@ -122,6 +122,7 @@
                          BorderThickness="0"
                          Focusable="False"
                          ItemContainerStyle="{StaticResource ResultItemStyle}"
+                         PreviewMouseLeftButtonDown="OnResultsPreviewMouseLeftButtonDown"
                          MouseLeftButtonUp="OnResultClick"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                          VirtualizingPanel.IsVirtualizing="True"
