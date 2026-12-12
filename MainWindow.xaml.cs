@@ -102,6 +102,12 @@ namespace EverythingSearch
             return IntPtr.Zero;
         }
 
+        /// <summary>后台驻留：只创建窗口句柄（顺带注册全局热键），不把窗口显示出来。</summary>
+        public void PrepareHidden()
+        {
+            new WindowInteropHelper(this).EnsureHandle();
+        }
+
         public void ShowAndFocus()
         {
             ResetSearch();
@@ -171,7 +177,25 @@ namespace EverythingSearch
             if (DateTime.UtcNow < _suppressHideUntil)
                 return;
 
+            // 只有“用户刚刚真的点了别处 / 按了 Alt+Tab”才收起。
+            // 启动慢的程序抢焦点、第二个实例唤醒等程序化焦点变化不会伴随用户输入，
+            // 早先按时间豁免会在这些场景里把搜索框误隐藏。
+            if (IdleMilliseconds() > RealInputWindowMs)
+                return;
+
             HideAndReset();
+        }
+
+        private const uint RealInputWindowMs = 1200;
+
+        /// <summary>距离上一次系统级鼠标/键盘输入的毫秒数。</summary>
+        private static uint IdleMilliseconds()
+        {
+            var info = new LastInputInfo { cbSize = (uint)Marshal.SizeOf<LastInputInfo>() };
+            if (!GetLastInputInfo(ref info))
+                return uint.MaxValue;
+
+            return unchecked((uint)Environment.TickCount - info.dwTime);
         }
 
         private void PositionWindow()
@@ -552,6 +576,16 @@ namespace EverythingSearch
 
         [DllImport("user32.dll")]
         private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct LastInputInfo
+        {
+            public uint cbSize;
+            public uint dwTime;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern bool GetLastInputInfo(ref LastInputInfo info);
 
         protected override void OnClosed(EventArgs e)
         {

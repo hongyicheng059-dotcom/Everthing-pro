@@ -57,7 +57,17 @@ namespace EverythingSearch
 
             _mainWindow = new MainWindow();
             CreateTrayIcon();
-            _mainWindow.ShowAndFocus();
+
+            // 双击 exe / 快捷方式启动：直接弹搜索框；开机自启（--silent）：只驻留托盘。
+            var silent = e.Args.Any(arg =>
+                string.Equals(arg, Services.AutoStartService.SilentSwitch, StringComparison.OrdinalIgnoreCase)
+            );
+
+            if (silent)
+                _mainWindow.PrepareHidden();
+            else
+                _mainWindow.ShowAndFocus();
+
             StartShowListener();
         }
 
