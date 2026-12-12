@@ -14,5 +14,11 @@ namespace EverythingSearch.Models
         public required string Glyph { get; init; }
 
         public bool IsApp { get; init; }
+
+        /// <summary>软件名全拼（如 微信 → weixin），仅软件条目有值，用于拼音搜索。</summary>
+        public string PinyinFull { get; init; } = string.Empty;
+
+        /// <summary>软件名拼音首字母（如 微信 → wx），仅软件条目有值，用于拼音搜索。</summary>
+        public string PinyinInitials { get; init; } = string.Empty;
     }
 }

@@ -54,7 +54,7 @@ namespace EverythingSearch.Services
                             continue;
 
                         if (!found.ContainsKey(name))
-                            found[name] = new AppEntry(name, file, false);
+                            found[name] = AppEntry.Create(name, file, false);
                     }
                 }
                 catch (Exception)
@@ -87,7 +87,7 @@ namespace EverythingSearch.Services
             {
                 foreach (var entry in _entries)
                 {
-                    var score = Score(entry.Name, term);
+                    var score = Score(entry, term);
                     if (score >= 0)
                         scored.Add((score, entry));
                 }
@@ -104,12 +104,16 @@ namespace EverythingSearch.Services
                     Target = x.Entry.Target,
                     Glyph = "\uE71D", // Segoe 图标：应用
                     IsApp = true,
+                    PinyinFull = x.Entry.PinyinFull,
+                    PinyinInitials = x.Entry.PinyinInitials,
                 })
                 .ToList();
         }
 
-        private static int Score(string name, string term)
+        private static int Score(AppEntry entry, string term)
         {
+            var name = entry.Name;
+
             if (name.Equals(term, StringComparison.OrdinalIgnoreCase))
                 return 0;
 
@@ -117,11 +121,52 @@ namespace EverythingSearch.Services
                 return 1;
 
             var index = name.IndexOf(term, StringComparison.OrdinalIgnoreCase);
-            if (index < 0)
-                return -1;
+            if (index >= 0)
+            {
+                // 命中词首（例如 "code" 命中 "Visual Studio Code"）排在纯包含之前。
+                return index > 0 && char.IsWhiteSpace(name[index - 1]) ? 2 : 3;
+            }
 
-            // 命中词首（例如 "code" 命中 "Visual Studio Code"）排在纯包含之前。
-            return index > 0 && char.IsWhiteSpace(name[index - 1]) ? 2 : 3;
+            // 拼音匹配：全拼 / 首字母都在扫描阶段预先算好，这里只做字符串比较。
+            // 太短的关键字（单个字母）参与首字母匹配会命中过多软件，因此要求至少两个字符。
+            if (term.Length >= 2)
+            {
+                if (entry.PinyinFull.Equals(term, StringComparison.OrdinalIgnoreCase))
+                    return 2;
+
+                if (entry.PinyinFull.StartsWith(term, StringComparison.OrdinalIgnoreCase))
+                    return 3;
+
+                if (entry.PinyinInitials.Equals(term, StringComparison.OrdinalIgnoreCase))
+                    return 3;
+
+                if (entry.PinyinInitials.StartsWith(term, StringComparison.OrdinalIgnoreCase))
+                    return 4;
+
+                if (entry.PinyinFull.IndexOf(term, StringComparison.OrdinalIgnoreCase) > 0)
+                    return 5;
+
+                if (entry.PinyinInitials.IndexOf(term, StringComparison.OrdinalIgnoreCase) > 0)
+                    return 6;
+            }
+
+            return -1;
+        }
+
+        /// <summary>去掉分隔符并转小写，得到可直接做 Contains 比较的拼音串。</summary>
+        private static string NormalizePinyin(string raw)
+        {
+            if (string.IsNullOrEmpty(raw))
+                return string.Empty;
+
+            var buffer = new System.Text.StringBuilder(raw.Length);
+            foreach (var c in raw)
+            {
+                if (char.IsLetterOrDigit(c))
+                    buffer.Append(char.ToLowerInvariant(c));
+            }
+
+            return buffer.ToString();
         }
 
         private static bool IsExcluded(string name)
@@ -184,7 +229,7 @@ namespace EverythingSearch.Services
                                 if (string.IsNullOrWhiteSpace(name) || IsExcluded(name))
                                     continue;
 
-                                yield return new AppEntry(name, target, false);
+                                yield return AppEntry.Create(name, target, false);
                             }
                             finally
                             {
@@ -200,6 +245,32 @@ namespace EverythingSearch.Services
             }
         }
 
-        private sealed record AppEntry(string Name, string Target, bool IsStore);
+        private sealed record AppEntry(
+            string Name,
+            string Target,
+            bool IsStore,
+            string PinyinFull,
+            string PinyinInitials
+        )
+        {
+            /// <summary>构造条目时就地算好拼音，避免用户输入时再做转换。</summary>
+            public static AppEntry Create(string name, string target, bool isStore)
+            {
+                string full;
+                string initials;
+                try
+                {
+                    full = NormalizePinyin(TinyPinyin.PinyinHelper.GetPinyin(name, " "));
+                    initials = NormalizePinyin(TinyPinyin.PinyinHelper.GetPinyinInitials(name));
+                }
+                catch (Exception)
+                {
+                    full = string.Empty;
+                    initials = string.Empty;
+                }
+
+                return new AppEntry(name, target, isStore, full, initials);
+            }
+        }
     }
 }
