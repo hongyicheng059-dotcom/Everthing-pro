@@ -35,6 +35,8 @@ namespace EverythingSearch
         private bool _isLaunching;
         private bool _modalOpen;
         private DateTime _suppressHideUntil = DateTime.MinValue;
+        // 刚由本窗口打开了结果：外部程序抢焦点导致的失焦不再隐藏窗口，直到用户重新激活本窗口。
+        private bool _keepVisibleAfterLaunch;
 
         public MainWindow()
         {
@@ -52,6 +54,7 @@ namespace EverythingSearch
             Loaded += OnLoaded;
             Closed += (_, _) => _everything.Dispose();
             Deactivated += OnDeactivated;
+            Activated += (_, _) => _keepVisibleAfterLaunch = false;
             SizeChanged += (_, _) =>
             {
                 if (IsVisible)
@@ -154,12 +157,15 @@ namespace EverythingSearch
             PlaceholderText.Visibility = Visibility.Visible;
         }
 
-        /// <summary>点到别的应用（或桌面）时收起；刚打开结果的那几秒不算，避免目标应用抢焦点把搜索框带走。</summary>
+        /// <summary>点到别的应用（或桌面）时收起；但“本窗口刚打开结果”引发的失焦不算，保持窗口和输入原样。</summary>
         private void OnDeactivated(object? sender, EventArgs e)
         {
             Topmost = false;
 
             if (_modalOpen)
+                return;
+
+            if (_keepVisibleAfterLaunch)
                 return;
 
             if (DateTime.UtcNow < _suppressHideUntil)
@@ -527,11 +533,9 @@ namespace EverythingSearch
                 _isLaunching = false;
             }
 
-            // 打开结果后保持窗口和输入不变：目标应用抢焦点的那几秒不触发隐藏，
-            // 真正点去别的应用时再由 OnDeactivated 收起。
-            _suppressHideUntil = DateTime.UtcNow.AddSeconds(2.5);
-            StatusText.Text = "已打开：" + item.Name;
-            SearchBox.Focus();
+            // 打开结果后窗口与输入框保持原样：无论目标程序是立刻还是几秒后才抢走焦点，
+            // 都不隐藏、不清空、不改状态文字，只把置顶降级让位于用户正在用的窗口。
+            _keepVisibleAfterLaunch = true;
         }
 
         [DllImport("user32.dll")]

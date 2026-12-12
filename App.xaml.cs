@@ -52,6 +52,9 @@ namespace EverythingSearch
 
             DispatcherUnhandledException += OnDispatcherUnhandledException;
 
+            // 桌面快捷方式丢失或指向旧路径时自动重建，双击它就能唤醒本实例。
+            Services.ShortcutService.EnsureDesktopShortcut();
+
             _mainWindow = new MainWindow();
             CreateTrayIcon();
             _mainWindow.ShowAndFocus();
@@ -87,17 +90,28 @@ namespace EverythingSearch
 
         private static void SignalRunningInstance()
         {
-            try
+            // 第一个实例先建互斥体、后建事件：双击快捷方式的时机若正好卡在这中间，
+            // 一次 OpenExisting 会失败并静默退出。这里最多重试 3 秒再放弃。
+            var deadline = DateTime.UtcNow.AddSeconds(3);
+
+            while (DateTime.UtcNow < deadline)
             {
-                if (EventWaitHandle.TryOpenExisting(ShowEventName, out var handle))
+                try
                 {
-                    using (handle)
-                        handle.Set();
+                    if (EventWaitHandle.TryOpenExisting(ShowEventName, out var handle))
+                    {
+                        using (handle)
+                            handle.Set();
+
+                        return;
+                    }
                 }
-            }
-            catch
-            {
-                // 老版本实例没有这个事件，只能安静退出。
+                catch
+                {
+                    // 老版本实例没有这个事件，继续重试到超时后安静退出。
+                }
+
+                Thread.Sleep(100);
             }
         }
 
